@@ -1,1 +1,5 @@
-{"ok":null,"erro":null}
+{
+  "ok": false,
+  "erro": "tabela de nível não encontrada na resposta: 'Erro no login da API.'",
+  "ultima_tentativa": "2026-12-12T18:09:24-03:00"
+}
