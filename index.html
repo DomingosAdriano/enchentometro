@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enchentometro</title>
+<meta name="description" content="Nível do Rio Sapucaí em Santa Rita do Sapucaí/MG, atualizado a cada 15 minutos.">
+<style>
+  /* Fontes hospedadas no próprio site (sem dependência de CDN).
+     Para usar a Liber Grotesque oficial: coloque os .woff2 em fontes/ e ajuste as duas regras abaixo. */
+  @font-face{font-family:"Figtree";font-weight:400;font-display:swap;src:url(fontes/figtree-latin-400-normal.woff2) format("woff2")}
+  @font-face{font-family:"Figtree";font-weight:700;font-display:swap;src:url(fontes/figtree-latin-700-normal.woff2) format("woff2")}
+  /* Paleta do manual (MIV): Purple Robot, Blue Skill, Electrical Orange, Black Industry.
+     Fonte do manual: Liber Grotesque (news p/ texto, bold p/ títulos). Se estiver
+     instalada/hospedada ela é usada; senão, Figtree (grotesca geométrica livre). */
+  :root{
+    --purple:#8036C5; --blue:#45C8BB; --orange:#FF5E29; --black:#000000;
+    --ink:#141414; --ink-2:#5b5b66; --line:#e6e3ec; --surface:#ffffff; --bg:#f6f4fa;
+    /* cores de estado exigidas pela especificação (gauge) */
+    --st-normal:#2E9E4F; --st-at1:#F2C200; --st-at2:#FF5E29; --st-alerta:#D7263D;
+    --font:"Liber Grotesque","Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:var(--font);font-weight:400;color:var(--ink);background:var(--bg);
+       -webkit-font-smoothing:antialiased;line-height:1.4}
+  header{background:var(--surface);border-bottom:3px solid var(--purple)}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+  header .wrap{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;padding-top:18px;padding-bottom:14px}
+  h1{font-weight:700;color:var(--purple);font-size:clamp(28px,5vw,40px);margin:0;letter-spacing:-.01em}
+  .sub{color:var(--ink-2);font-size:15px}
+  .badge-demo{background:var(--orange);color:#fff;font-weight:700;font-size:12px;padding:3px 8px;border-radius:4px;letter-spacing:.04em}
+  main.wrap{padding-top:20px;padding-bottom:8px}
+  .aviso{display:none;margin:0 0 16px;padding:10px 14px;border-left:4px solid var(--orange);
+         background:#fff3ee;border-radius:4px;font-size:14px}
+  .aviso.on{display:block}
+  .grid{display:grid;gap:16px;grid-template-columns:minmax(280px,360px) 1fr}
+  .stack{display:grid;gap:16px;min-width:0}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px;min-width:0}
+  .card h2{font-size:15px;font-weight:700;margin:0 0 2px;text-transform:uppercase;letter-spacing:.06em;color:var(--purple)}
+  .card .hint{font-size:13px;color:var(--ink-2);margin:0 0 8px}
+  /* gauge */
+  .gauge-card{display:flex;flex-direction:column;align-items:center;text-align:center}
+  .gauge-card h2{align-self:flex-start}
+  #gauge{width:100%;max-width:340px;height:auto;display:block;margin-top:6px}
+  .readout{font-weight:700;font-size:56px;line-height:1;margin-top:2px;font-variant-numeric:tabular-nums;color:var(--ink)}
+  .readout small{font-size:24px;color:var(--ink-2);font-weight:400;margin-left:4px}
+  .estado{display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:7px 16px;border-radius:999px;
+          font-weight:700;font-size:17px;background:#eceaf1;color:var(--ink)}
+  .estado .ico{font-size:15px;line-height:1}
+  .faixas{list-style:none;padding:0;margin:18px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;
+          font-size:13px;color:var(--ink-2);text-align:left;width:100%;max-width:300px}
+  .faixas li{display:flex;align-items:center;gap:8px}
+  .faixas i{width:12px;height:12px;border-radius:3px;flex:none}
+  .quando{font-size:13px;color:var(--ink-2);margin-top:10px}
+  /* gráficos */
+  .chart{position:relative;width:100%}
+  .chart svg{display:block;width:100%;height:auto;overflow:visible}
+  .chart .tip{position:absolute;pointer-events:none;background:var(--black);color:#fff;font-size:13px;
+              padding:6px 9px;border-radius:6px;white-space:nowrap;transform:translate(-50%,-110%);
+              opacity:0;transition:opacity .1s;font-variant-numeric:tabular-nums}
+  .chart .tip b{font-size:15px}
+  .vazio{color:var(--ink-2);font-size:14px;padding:40px 0;text-align:center}
+  details{margin-top:16px;font-size:14px}
+  details summary{cursor:pointer;color:var(--purple);font-weight:700}
+  table{border-collapse:collapse;margin-top:8px;font-variant-numeric:tabular-nums}
+  td,th{padding:4px 14px 4px 0;text-align:left;border-bottom:1px solid var(--line)}
+  footer{margin-top:24px;padding:18px 0 28px;border-top:1px solid var(--line);font-size:13px;color:var(--ink-2)}
+  footer .faixa{height:4px;display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:14px;border-radius:2px;overflow:hidden}
+  footer .faixa i:nth-child(1){background:var(--purple)} footer .faixa i:nth-child(2){background:var(--blue)}
+  footer .faixa i:nth-child(3){background:var(--orange)} footer .faixa i:nth-child(4){background:var(--black)}
+  @media (max-width:760px){
+    .grid{grid-template-columns:1fr}
+    .wrap{padding:0 12px}
+    .readout{font-size:48px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Enchentometro</h1>
+    <span class="sub">Nível do Rio Sapucaí · Santa Rita do Sapucaí/MG</span>
+    <span class="badge-demo" id="demo" hidden>DADOS SIMULADOS</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="aviso" id="aviso" role="status"></div>
+  <div class="grid">
+    <section class="card gauge-card" aria-labelledby="t-gauge">
+      <h2 id="t-gauge">Última medida</h2>
+      <svg id="gauge" viewBox="0 0 320 190" role="img" aria-label="Indicador do nível atual do rio"></svg>
+      <div class="readout" id="valor">—<small>m</small></div>
+      <div class="estado" id="estado"><span class="ico" id="estado-ico" aria-hidden="true">…</span><span id="estado-txt">Aguardando dados</span></div>
+      <div class="quando" id="quando"></div>
+      <ul class="faixas" aria-label="Faixas da escala">
+        <li><i style="background:var(--st-normal)"></i>0–3 m · Normal</li>
+        <li><i style="background:var(--st-at1)"></i>3–4 m · Atenção 1</li>
+        <li><i style="background:var(--st-at2)"></i>4–5 m · Atenção 2</li>
+        <li><i style="background:var(--st-alerta)"></i>&gt; 5 m · Alerta</li>
+      </ul>
+    </section>
+
+    <div class="stack">
+      <section class="card" aria-labelledby="t-24h">
+        <h2 id="t-24h">Últimas 24 horas</h2>
+        <p class="hint">Cada medição registrada (em metros)</p>
+        <div class="chart" id="c24"></div>
+      </section>
+      <section class="card" aria-labelledby="t-7d">
+        <h2 id="t-7d">Últimos 7 dias</h2>
+        <p class="hint">Média a cada 8 horas (00h–08h, 08h–16h, 16h–24h)</p>
+        <div class="chart" id="c7d"></div>
+      </section>
+    </div>
+  </div>
+
+  <details>
+    <summary>Ver tabela das últimas leituras</summary>
+    <table><thead><tr><th>Data/hora</th><th>Valor (m)</th></tr></thead><tbody id="tabela"></tbody></table>
+  </details>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="faixa"><i></i><i></i><i></i><i></i></div>
+    Este dashboard utiliza dados fornecidos pela Prefeitura Municipal de Santa Rita do Sapucaí e pela Ativa Soluções.
+  </div>
+</footer>
+
+<script>
+(() => {
+  "use strict";
+  const MAX_ESCALA = 10;
+  const NIVEIS = [ // [limite superior, cor, mensagem, cor do texto, ícone]
+    [3,        "var(--st-normal)", "Normal",          "#fff",    "✓"],
+    [4,        "var(--st-at1)",    "Atenção nível 1", "#141414", "!"],
+    [5,        "var(--st-at2)",    "Atenção nível 2", "#141414", "!!"],
+    [Infinity, "var(--st-alerta)", "Alerta!",         "#fff",    "▲"],
+  ];
+  const H = 3600e3, TZ_OFF = -3 * H;   // America/Sao_Paulo (UTC-3, sem horário de verão)
+  const nivel = v => NIVEIS.find(n => v < n[0]) || NIVEIS[3];
+  const fmtM = v => v.toLocaleString("pt-BR", {minimumFractionDigits:2, maximumFractionDigits:2});
+  const local = t => new Date(t + TZ_OFF);  // usar getUTC* para ler hora local de SRS
+  const p2 = n => String(n).padStart(2, "0");
+  const fHora = t => { const d = local(t); return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; };
+  const fDia  = t => { const d = local(t); return `${p2(d.getUTCDate())}/${p2(d.getUTCMonth()+1)}`; };
+  const fFull = t => `${fDia(t)} ${fHora(t)}`;
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, at = {}, pai) => { const e = document.createElementNS(NS, tag);
+    for (const k in at) e.setAttribute(k, at[k]); if (pai) pai.appendChild(e); return e; };
+
+  // ---------------------------------------------------------------- gauge
+  function desenharGauge(v) {
+    const s = document.getElementById("gauge"); s.innerHTML = "";
+    const cx = 160, cy = 160, r = 130, w = 22;
+    const ang = x => Math.PI * (1 - Math.min(Math.max(x, 0), MAX_ESCALA) / MAX_ESCALA); // 0 m à esquerda
+    const pt = (x, rr) => [cx + rr * Math.cos(ang(x)), cy - rr * Math.sin(ang(x))];
+    const arco = (a, b, cor) => { const [x1, y1] = pt(a, r), [x2, y2] = pt(b, r);
+      el("path", {d:`M${x1} ${y1} A${r} ${r} 0 0 1 ${x2} ${y2}`, fill:"none", stroke:cor, "stroke-width":w}, s); };
+    let ini = 0;
+    for (const [lim, cor] of NIVEIS) { const fim = Math.min(lim, MAX_ESCALA); arco(ini, fim, cor); ini = fim; }
+    // espaçadores de 2px entre as faixas
+    for (const x of [3, 4, 5]) { const [a, b] = pt(x, r - w/2 - 1), [c, d] = pt(x, r + w/2 + 1);
+      el("line", {x1:a, y1:b, x2:c, y2:d, stroke:"#fff", "stroke-width":2}, s); }
+    for (let x = 0; x <= MAX_ESCALA; x++) {
+      const [a, b] = pt(x, r - w/2 - 4), [c, d] = pt(x, r - w/2 - (x % 5 ? 9 : 14));
+      el("line", {x1:a, y1:b, x2:c, y2:d, stroke:"#5b5b66", "stroke-width":x % 5 ? 1 : 2}, s);
+      const [tx, ty] = pt(x, r - w/2 - 26);
+      const t = el("text", {x:tx, y:ty + 4, "text-anchor":"middle", "font-size":12, fill:"#5b5b66"}, s);
+      t.textContent = x;
+    }
+    if (v == null) return;
+    const [nx, ny] = pt(v, r - 6);
+    el("line", {x1:cx, y1:cy, x2:nx, y2:ny, stroke:"var(--black)", "stroke-width":4, "stroke-linecap":"round"}, s);
+    el("circle", {cx, cy, r:9, fill:"var(--black)"}, s);
+    el("circle", {cx, cy, r:3.5, fill:"#fff"}, s);
+  }
+
+  // ------------------------------------------------------- gráfico de linha
+  // pontos: [[t_ms, valor], ...]; opts: {marcadores, rotuloX(t), tooltip(p)}
+  function desenharLinha(box, pontos, opts) {
+    box.innerHTML = "";
+    if (!pontos.length) { box.innerHTML = '<div class="vazio">Sem dados neste período.</div>'; return; }
+    const W = Math.max(box.clientWidth, 280), Hh = W < 500 ? 210 : 240;
+    const m = {l:40, r:34, t:12, b:28};
+    const s = el("svg", {viewBox:`0 0 ${W} ${Hh}`, role:"img", "aria-label":opts.aria}, box);
+    const tip = document.createElement("div"); tip.className = "tip"; box.appendChild(tip);
+
+    const t0 = opts.t0, t1 = opts.t1;
+    const vs = pontos.map(p => p[1]);
+    let y0 = Math.max(0, Math.floor(Math.min(...vs) - 0.5)), y1 = Math.ceil(Math.max(...vs) + 0.5);
+    if (y1 - y0 < 2) y1 = y0 + 2;
+    const X = t => m.l + (t - t0) / (t1 - t0) * (W - m.l - m.r);
+    const Y = v => Hh - m.b - (v - y0) / (y1 - y0) * (Hh - m.t - m.b);
+
+    // grade e eixo y (recessivos)
+    const passo = (y1 - y0) > 6 ? 2 : (y1 - y0) > 3 ? 1 : 0.5;
+    for (let v = y0; v <= y1 + 1e-9; v += passo) {
+      el("line", {x1:m.l, x2:W - m.r, y1:Y(v), y2:Y(v), stroke:"#eeecf2"}, s);
+      const t = el("text", {x:m.l - 6, y:Y(v) + 4, "text-anchor":"end", "font-size":11, fill:"#5b5b66"}, s);
+      t.textContent = v.toLocaleString("pt-BR");
+    }
+    // linhas de referência dos níveis de atenção/alerta que caem dentro da escala
+    for (let i = 0; i < 3; i++) {
+      const lim = NIVEIS[i][0], corAcima = NIVEIS[i + 1][1];
+      if (lim <= y0 || lim >= y1) continue;
+      el("line", {x1:m.l, x2:W - m.r, y1:Y(lim), y2:Y(lim), stroke:corAcima,
+                  "stroke-width":1.5, "stroke-dasharray":"5 4"}, s);
+      const t = el("text", {x:W - m.r + 5, y:Y(lim) + 4, "text-anchor":"start", "font-size":11, fill:"#5b5b66"}, s);
+      t.textContent = `${lim} m`;
+    }
+    // eixo x
+    for (const tx of opts.ticksX) {
+      if (tx < t0 || tx > t1) continue;
+      el("line", {x1:X(tx), x2:X(tx), y1:Hh - m.b, y2:Hh - m.b + 4, stroke:"#9a98a3"}, s);
+      const t = el("text", {x:X(tx), y:Hh - m.b + 17, "text-anchor":"middle", "font-size":11, fill:"#5b5b66"}, s);
+      t.textContent = opts.rotuloX(tx);
+    }
+    el("line", {x1:m.l, x2:W - m.r, y1:Hh - m.b, y2:Hh - m.b, stroke:"#9a98a3"}, s);
+
+    // série (quebra a linha em buracos > gapMax)
+    let d = "", prev = null;
+    for (const [t, v] of pontos) {
+      d += (prev == null || t - prev > opts.gapMax ? "M" : "L") + X(t).toFixed(1) + " " + Y(v).toFixed(1);
+      prev = t;
+    }
+    el("path", {d, fill:"none", stroke:"var(--purple)", "stroke-width":2, "stroke-linejoin":"round", "stroke-linecap":"round"}, s);
+    if (opts.marcadores) for (const [t, v] of pontos)
+      el("circle", {cx:X(t), cy:Y(v), r:4, fill:"var(--purple)", stroke:"#fff", "stroke-width":2}, s);
+
+    // camada de hover: crosshair + tooltip no ponto mais próximo
+    const cross = el("line", {y1:m.t, y2:Hh - m.b, stroke:"#9a98a3", "stroke-dasharray":"3 3", opacity:0}, s);
+    const dot = el("circle", {r:5, fill:"var(--purple)", stroke:"#fff", "stroke-width":2, opacity:0}, s);
+    const hit = el("rect", {x:m.l, y:0, width:W - m.l - m.r, height:Hh, fill:"transparent"}, s);
+    const mover = ev => {
+      const r = s.getBoundingClientRect(), cx = (ev.touches ? ev.touches[0].clientX : ev.clientX);
+      const xs = (cx - r.left) * W / r.width;
+      let best = pontos[0], bd = Infinity;
+      for (const p of pontos) { const dd = Math.abs(X(p[0]) - xs); if (dd < bd) { bd = dd; best = p; } }
+      const px = X(best[0]), py = Y(best[1]);
+      cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.setAttribute("opacity", 1);
+      dot.setAttribute("cx", px); dot.setAttribute("cy", py); dot.setAttribute("opacity", 1);
+      tip.innerHTML = opts.tooltip(best);
+      tip.style.left = Math.min(Math.max(px * r.width / W, 70), r.width - 70) + "px";
+      tip.style.top = py * r.height / Hh + "px"; tip.style.opacity = 1;
+    };
+    const sair = () => { cross.setAttribute("opacity", 0); dot.setAttribute("opacity", 0); tip.style.opacity = 0; };
+    hit.addEventListener("mousemove", mover); hit.addEventListener("touchstart", mover, {passive:true});
+    hit.addEventListener("touchmove", mover, {passive:true});
+    hit.addEventListener("mouseleave", sair); hit.addEventListener("touchend", () => setTimeout(sair, 1500));
+  }
+
+  // ------------------------------------------------------ médias de 8 horas
+  function medias8h(pontos) {
+    const B = 8 * H, grupos = new Map();
+    for (const [t, v] of pontos) {
+      const k = Math.floor((t + TZ_OFF) / B) * B - TZ_OFF;  // blocos 00/08/16h locais
+      const g = grupos.get(k) || [0, 0, 0]; g[0] += v; g[1]++; g[2] += t; grupos.set(k, g);
+    }
+    // x = instante médio das leituras do bloco (bloco em andamento não "vaza" para o futuro)
+    return [...grupos].sort((a, b) => a[0] - b[0]).map(([k, [s, n, st]]) => [st / n, s / n, k, n]);
+  }
+
+  // ------------------------------------------------------------- render
+  let DADOS = null, STATUS = null;
+  function render() {
+    const todos = DADOS ? DADOS.leituras.map(([iso, v]) => [Date.parse(iso), v]).sort((a, b) => a[0] - b[0]) : [];
+    const ult = todos[todos.length - 1];
+    const agora = Date.now();
+    const ref = ult ? Math.max(agora, ult[0]) : agora;
+
+    // gauge + mostrador + mensagem
+    desenharGauge(ult ? ult[1] : null);
+    if (ult) {
+      const [, cor, msg, corTxt, ico] = nivel(ult[1]);
+      document.getElementById("valor").innerHTML = `${fmtM(ult[1])}<small>m</small>`;
+      const e = document.getElementById("estado"); e.style.background = cor; e.style.color = corTxt;
+      document.getElementById("estado-ico").textContent = ico;
+      document.getElementById("estado-txt").textContent = msg;
+      document.getElementById("quando").textContent = `Leitura de ${fFull(ult[0])}`;
+    }
+
+    // aviso de dados desatualizados / falha na coleta
+    const aviso = document.getElementById("aviso"); let txt = "";
+    if (!ult) txt = "Ainda não há leituras registradas. A coleta roda a cada 15 minutos.";
+    else if (agora - ult[0] > 1.5 * H && !(DADOS && DADOS.demo))
+      txt = `A última leitura é de ${fFull(ult[0])}. A fonte de dados pode estar indisponível.`;
+    if (STATUS && STATUS.ok === false && STATUS.erro) txt += (txt ? " " : "") + "Última tentativa de coleta falhou.";
+    aviso.textContent = txt; aviso.classList.toggle("on", !!txt);
+
+    // 24 horas
+    const t24 = ref - 24 * H;
+    const ticks24 = []; { let t = Math.ceil((t24 + TZ_OFF) / (4 * H)) * 4 * H - TZ_OFF; for (; t <= ref; t += 4 * H) ticks24.push(t); }
+    desenharLinha(document.getElementById("c24"), todos.filter(p => p[0] >= t24), {
+      t0:t24, t1:ref, ticksX:ticks24, gapMax:H, marcadores:false,
+      rotuloX:t => fHora(t).replace(":00", "h"), aria:"Gráfico de linha do nível nas últimas 24 horas",
+      tooltip:p => `<b>${fmtM(p[1])} m</b><br>${fFull(p[0])}`,
+    });
+
+    // 7 dias (médias de 8 h)
+    const t7 = ref - 7 * 24 * H;
+    const med = medias8h(todos.filter(p => p[0] >= t7));
+    const ticks7 = []; { let t = Math.ceil((t7 + TZ_OFF) / (24 * H)) * 24 * H - TZ_OFF; for (; t <= ref; t += 24 * H) ticks7.push(t); }
+    desenharLinha(document.getElementById("c7d"), med, {
+      t0:t7, t1:ref, ticksX:ticks7, gapMax:9 * H, marcadores:true,
+      rotuloX:fDia, aria:"Gráfico de linha da média do nível a cada 8 horas nos últimos 7 dias",
+      tooltip:p => `<b>${fmtM(p[1])} m</b> (média)<br>${fDia(p[2])} ${fHora(p[2]).slice(0,2)}h–${fHora(p[2] + 8*H).slice(0,2) === "00" ? "24" : fHora(p[2] + 8*H).slice(0,2)}h · ${p[3]} leituras`,
+    });
+
+    // tabela (acessibilidade): últimas 48 leituras
+    document.getElementById("tabela").innerHTML = todos.slice(-48).reverse()
+      .map(([t, v]) => `<tr><td>${fFull(t)}</td><td>${fmtM(v)}</td></tr>`).join("");
+  }
+
+  async function carregar() {
+    const nc = "?t=" + Date.now();
+    try { DADOS = await (await fetch("data/leituras.json" + nc)).json(); } catch { DADOS = null; }
+    try { STATUS = await (await fetch("data/status.json" + nc)).json(); } catch { STATUS = null; }
+    document.getElementById("demo").hidden = !(DADOS && DADOS.demo);
+    render();
+  }
+
+  let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 150); });
+  carregar();
+  setInterval(carregar, 5 * 60e3);  // recarrega os dados a cada 5 min
+})();
+</script>
+</body>
+</html>
