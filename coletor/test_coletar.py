@@ -72,8 +72,8 @@ class TestFluxo(unittest.TestCase):
         self.srv.server_close()
 
     def test_sucesso_dedup_e_poda(self):
-        # histórico com uma leitura antiga (>30 dias) e uma repetida
-        velho = datetime.now(coletar.TZ) - timedelta(days=31)
+        # histórico com uma leitura antiga (>7 dias) e uma repetida
+        velho = datetime.now(coletar.TZ) - timedelta(days=8)
         coletar.ARQ_CSV.write_text(
             "timestamp,valor_m\n"
             f"{velho.replace(microsecond=0).isoformat()},1.00\n"

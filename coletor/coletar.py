@@ -5,7 +5,7 @@ Enchentometro — coletor de nível do Rio Sapucaí.
 Busca a tabela que a página da Prefeitura de Santa Rita do Sapucaí carrega
 (endpoint admin-ajax.php?action=rs_port_data_grouping, que por sua vez consulta
 a API da Ativa Soluções), extrai as colunas "valor (m)" e "data/hora",
-acrescenta ao histórico, descarta o que tiver mais de 30 dias e grava:
+acrescenta ao histórico, descarta o que tiver mais de 7 dias e grava:
 
   data/leituras.csv   histórico canônico (timestamp ISO-8601, valor_m)
   data/leituras.json  o mesmo histórico, no formato lido pela página
@@ -36,7 +36,7 @@ URL = os.environ.get(
 )
 # Brasil não tem horário de verão desde 2019: UTC-3 fixo.
 TZ = timezone(timedelta(hours=-3))
-RETENCAO = timedelta(days=30)
+RETENCAO = timedelta(days=7)
 # Faixa plausível para o nível (m). Fora disso, a leitura é descartada.
 VALOR_MIN, VALOR_MAX = -1.0, 20.0
 # Se a resposta tiver mais de uma tabela com "valor"/"data", qual usar (0 = primeira).
@@ -240,7 +240,7 @@ def main() -> int:
             trecho = " ".join(re.sub(r"<[^>]+>", " ", html).split())[:200]
             raise RuntimeError(f"tabela de nível não encontrada na resposta: {trecho!r}")
     except Exception as e:  # noqa: BLE001 — qualquer falha vira status
-        gravar_historico(hist, agora)  # aplica a poda de 30 dias mesmo sem dado novo
+        gravar_historico(hist, agora)  # aplica a poda de 7 dias mesmo sem dado novo
         gravar_status(ultima_tentativa=agora.isoformat(), ok=False, erro=str(e))
         print(f"[ERRO] {e}", file=sys.stderr)
         return 2

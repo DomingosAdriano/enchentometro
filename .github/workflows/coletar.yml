@@ -23,6 +23,10 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Previsão do tempo (Open-Meteo)
+        continue-on-error: true   # falha na previsão não impede a coleta do nível
+        run: python coletor/previsao.py
+
       - name: Coletar
         id: coleta
         run: python coletor/coletar.py
