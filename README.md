@@ -40,6 +40,7 @@ Tudo roda de graça no GitHub. Não há servidor para manter.
 | 3.5 Responsivo | Grade de 2 colunas no computador e 1 no celular; gráficos em SVG que se redesenham |
 | 4.2 Gauge 0–10 m com faixas de cor, valor e mensagem | SVG próprio; mostrador numérico e mensagem abaixo |
 | 4.3 Linha 24 h | Todas as leituras das últimas 24 h |
+| 4.3b Variação % do nível em 24 h | Gráfico abaixo do de 24 h, mesmo eixo de tempo: (nível agora − nível 24 h antes) ÷ nível 24 h antes. Fica em gráfico separado (não em 2º eixo y), para a escala não sugerir cruzamentos que não existem |
 | 4.4 Linha 7 dias, média a cada 8 h | Blocos fixos 00–08h, 08–16h, 16–24h (horário de Brasília) |
 | 5.1 Previsão para os próximos 3 dias | Cartões de amanhã e dos 2 dias seguintes: tempo, máxima/mínima |
 | 5.2 Previsão ao longo do dia atual | Faixa hora a hora (00h–23h), com horas passadas esmaecidas e a atual destacada |
@@ -64,6 +65,7 @@ Só usa a biblioteca padrão do Python, sem dependências para instalar.
 - **Gauge:** semicírculo de 0 a 10 m com as faixas verde (0–3), amarela (3–4), laranja (4–5) e vermelha (>5), e um ponteiro. Abaixo ficam o valor numérico, a mensagem do nível num selo da cor da faixa (com ícone, para não depender só da cor) e o horário da leitura.
 - **24 h:** linha roxa com grade discreta e linhas tracejadas de referência em 3, 4 e 5 m quando entram na escala. A linha é interrompida quando há um buraco de mais de 1 h na coleta, para não "inventar" dados.
 - **7 dias:** médias de 8 h com marcadores. Passando o dedo ou o mouse aparece a média, o intervalo e quantas leituras entraram nela.
+- **Variação em 24 h:** para cada leitura das últimas 24 h, a página procura a leitura de 24 h antes (±10 min) e calcula a variação em %. Sem leitura de referência, o ponto fica de fora; por isso o gráfico só fica completo depois de 48 h de histórico contínuo. O valor atual aparece no subtítulo. Atenção: a variação percentual depende do "zero" da régua do sensor; para comparar com outros rios, a variação em metros é mais robusta.
 - **Avisos:** se a última leitura tiver mais de 1h30, aparece uma faixa laranja dizendo que a fonte pode estar fora do ar.
 - **Acessibilidade:** tabela com as últimas 48 leituras em "Ver tabela".
 - A página recarrega os dados sozinha a cada 5 minutos.

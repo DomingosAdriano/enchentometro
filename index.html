@@ -132,6 +132,11 @@
         <p class="hint">Cada medição registrada (em metros)</p>
         <div class="chart" id="c24"></div>
       </section>
+      <section class="card" aria-labelledby="t-var">
+        <h2 id="t-var">Variação em 24 horas</h2>
+        <p class="hint" id="var-hint">Quanto o nível de cada momento está acima (+) ou abaixo (−) do nível de 24 horas antes, em %</p>
+        <div class="chart" id="cvar"></div>
+      </section>
       <section class="card" aria-labelledby="t-7d">
         <h2 id="t-7d">Últimos 7 dias</h2>
         <p class="hint">Média a cada 8 horas (00h–08h, 08h–16h, 16h–24h)</p>
@@ -221,26 +226,38 @@
     box.innerHTML = "";
     if (!pontos.length) { box.innerHTML = '<div class="vazio">Sem dados neste período.</div>'; return; }
     const W = Math.max(box.clientWidth, 280), Hh = W < 500 ? 210 : 240;
-    const m = {l:40, r:34, t:12, b:28};
+    const m = {l:opts.margemEsq || 40, r:34, t:12, b:28};
     const s = el("svg", {viewBox:`0 0 ${W} ${Hh}`, role:"img", "aria-label":opts.aria}, box);
     const tip = document.createElement("div"); tip.className = "tip"; box.appendChild(tip);
 
     const t0 = opts.t0, t1 = opts.t1;
     const vs = pontos.map(p => p[1]);
-    let y0 = Math.max(0, Math.floor(Math.min(...vs) - 0.5)), y1 = Math.ceil(Math.max(...vs) + 0.5);
-    if (y1 - y0 < 2) y1 = y0 + 2;
+    const pct = opts.escala === "pct";
+    let y0, y1, passo;
+    if (pct) {  // variação %: escala inclui o zero, passo "redondo", ~4-5 divisões
+      const lo = Math.min(0, ...vs), hi = Math.max(0, ...vs);
+      passo = [0.5, 1, 2, 5, 10, 20, 25, 50, 100].find(st => (hi - lo) / st <= 4) || 100;
+      y0 = Math.floor(lo / passo) * passo; y1 = Math.ceil(hi / passo) * passo;
+      if (y0 === y1) { y0 -= passo; y1 += passo; }
+      if (y0 === lo && lo < 0) y0 -= passo;
+      if (y1 === hi && hi > 0) y1 += passo;
+    } else {
+      y0 = Math.max(0, Math.floor(Math.min(...vs) - 0.5)); y1 = Math.ceil(Math.max(...vs) + 0.5);
+      if (y1 - y0 < 2) y1 = y0 + 2;
+      passo = (y1 - y0) > 6 ? 2 : (y1 - y0) > 3 ? 1 : 0.5;
+    }
     const X = t => m.l + (t - t0) / (t1 - t0) * (W - m.l - m.r);
     const Y = v => Hh - m.b - (v - y0) / (y1 - y0) * (Hh - m.t - m.b);
 
     // grade e eixo y (recessivos)
-    const passo = (y1 - y0) > 6 ? 2 : (y1 - y0) > 3 ? 1 : 0.5;
     for (let v = y0; v <= y1 + 1e-9; v += passo) {
-      el("line", {x1:m.l, x2:W - m.r, y1:Y(v), y2:Y(v), stroke:"#eeecf2"}, s);
+      const zero = pct && Math.abs(v) < 1e-9;
+      el("line", {x1:m.l, x2:W - m.r, y1:Y(v), y2:Y(v), stroke:zero ? "#8a8794" : "#eeecf2", "stroke-width":zero ? 1.5 : 1}, s);
       const t = el("text", {x:m.l - 6, y:Y(v) + 4, "text-anchor":"end", "font-size":11, fill:"#5b5b66"}, s);
-      t.textContent = v.toLocaleString("pt-BR");
+      t.textContent = pct ? (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toLocaleString("pt-BR") + "%" : v.toLocaleString("pt-BR");
     }
     // linhas de referência dos níveis de atenção/alerta que caem dentro da escala
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < (pct ? 0 : 3); i++) {
       const lim = NIVEIS[i][0], corAcima = NIVEIS[i + 1][1];
       if (lim <= y0 || lim >= y1) continue;
       el("line", {x1:m.l, x2:W - m.r, y1:Y(lim), y2:Y(lim), stroke:corAcima,
@@ -399,9 +416,32 @@
     const t24 = ref - 24 * H;
     const ticks24 = []; { let t = Math.ceil((t24 + TZ_OFF) / (4 * H)) * 4 * H - TZ_OFF; for (; t <= ref; t += 4 * H) ticks24.push(t); }
     desenharLinha(document.getElementById("c24"), todos.filter(p => p[0] >= t24), {
-      t0:t24, t1:ref, ticksX:ticks24, gapMax:H, marcadores:false,
+      t0:t24, t1:ref, ticksX:ticks24, gapMax:H, marcadores:false, margemEsq:48,
       rotuloX:t => fHora(t).replace(":00", "h"), aria:"Gráfico de linha do nível nas últimas 24 horas",
       tooltip:p => `<b>${fmtM(p[1])} m</b><br>${fFull(p[0])}`,
+    });
+
+    // variação % em 24 h: para cada leitura das últimas 24 h, compara com a leitura de 24 h antes
+    // (tolerância de ±10 min; sem leitura de referência, o ponto fica de fora)
+    const porT = new Map(todos.map(p => [Math.round(p[0] / 60e3), p[1]]));
+    const ref24 = t => { const k = Math.round((t - 24 * H) / 60e3);
+      for (let d = 0; d <= 10; d++) { const v = porT.get(k - d) ?? porT.get(k + d); if (v != null) return v; } return null; };
+    const varia = [];
+    for (const [t, v] of todos) {
+      if (t < t24) continue;
+      const v0 = ref24(t);
+      if (v0 != null && v0 >= 0.1) varia.push([t, (v - v0) / v0 * 100, v0, v]);
+    }
+    const hint = document.getElementById("var-hint"), base = "Quanto o nível de cada momento está acima (+) ou abaixo (−) do nível de 24 horas antes, em %";
+    const fmtP = x => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toLocaleString("pt-BR", {maximumFractionDigits:1}) + "%";
+    if (varia.length) {
+      const u = varia[varia.length - 1];
+      hint.innerHTML = `${base}. <b>Agora: ${fmtP(u[1])}</b> (${fmtM(u[2])} → ${fmtM(u[3])} m)`;
+    } else hint.textContent = `${base}. Precisa de 24 h de histórico para começar.`;
+    desenharLinha(document.getElementById("cvar"), varia, {
+      t0:t24, t1:ref, ticksX:ticks24, gapMax:H, marcadores:false, escala:"pct", margemEsq:48,
+      rotuloX:t => fHora(t).replace(":00", "h"), aria:"Gráfico de linha da variação percentual do nível em relação a 24 horas antes",
+      tooltip:p => `<b>${fmtP(p[1])}</b><br>${fFull(p[0])}<br>${fmtM(p[2])} → ${fmtM(p[3])} m`,
     });
 
     // 7 dias (médias de 8 h)
