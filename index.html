@@ -133,8 +133,8 @@
         <div class="chart" id="c24"></div>
       </section>
       <section class="card" aria-labelledby="t-var">
-        <h2 id="t-var">Variação em 24 horas</h2>
-        <p class="hint" id="var-hint">Quanto o nível de cada momento está acima (+) ou abaixo (−) do nível de 24 horas antes, em %</p>
+        <h2 id="t-var">Taxa de variação · 24 horas</h2>
+        <p class="hint" id="var-hint">Diferença de cada medida em relação à medida anterior, em %</p>
         <div class="chart" id="cvar"></div>
       </section>
       <section class="card" aria-labelledby="t-7d">
@@ -236,7 +236,7 @@
     let y0, y1, passo;
     if (pct) {  // variação %: escala inclui o zero, passo "redondo", ~4-5 divisões
       const lo = Math.min(0, ...vs), hi = Math.max(0, ...vs);
-      passo = [0.5, 1, 2, 5, 10, 20, 25, 50, 100].find(st => (hi - lo) / st <= 4) || 100;
+      passo = [0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 20, 25, 50, 100].find(st => (hi - lo) / st <= 4) || 100;
       y0 = Math.floor(lo / passo) * passo; y1 = Math.ceil(hi / passo) * passo;
       if (y0 === y1) { y0 -= passo; y1 += passo; }
       if (y0 === lo && lo < 0) y0 -= passo;
@@ -274,13 +274,22 @@
     }
     el("line", {x1:m.l, x2:W - m.r, y1:Hh - m.b, y2:Hh - m.b, stroke:"#9a98a3"}, s);
 
+    if (opts.barras) {  // uma barra por intervalo: subida em laranja, descida em azul, a partir do zero
+      const larg = Math.max(1.5, (W - m.l - m.r) / ((t1 - t0) / opts.intervalo) - 1.5);
+      for (const [t, v] of pontos) {
+        if (v === 0) continue;
+        const ya = Y(Math.max(v, 0)), yb = Y(Math.min(v, 0));
+        el("rect", {x:X(t) - larg, y:ya, width:larg, height:Math.max(yb - ya, 1),
+                    fill:v > 0 ? "var(--orange)" : "var(--blue)", rx:Math.min(2, larg / 3)}, s);
+      }
+    }
     // série (quebra a linha em buracos > gapMax)
     let d = "", prev = null;
     for (const [t, v] of pontos) {
       d += (prev == null || t - prev > opts.gapMax ? "M" : "L") + X(t).toFixed(1) + " " + Y(v).toFixed(1);
       prev = t;
     }
-    el("path", {d, fill:"none", stroke:"var(--purple)", "stroke-width":2, "stroke-linejoin":"round", "stroke-linecap":"round"}, s);
+    if (!opts.barras) el("path", {d, fill:"none", stroke:"var(--purple)", "stroke-width":2, "stroke-linejoin":"round", "stroke-linecap":"round"}, s);
     if (opts.marcadores) for (const [t, v] of pontos)
       el("circle", {cx:X(t), cy:Y(v), r:4, fill:"var(--purple)", stroke:"#fff", "stroke-width":2}, s);
 
@@ -421,27 +430,24 @@
       tooltip:p => `<b>${fmtM(p[1])} m</b><br>${fFull(p[0])}`,
     });
 
-    // variação % em 24 h: para cada leitura das últimas 24 h, compara com a leitura de 24 h antes
-    // (tolerância de ±10 min; sem leitura de referência, o ponto fica de fora)
-    const porT = new Map(todos.map(p => [Math.round(p[0] / 60e3), p[1]]));
-    const ref24 = t => { const k = Math.round((t - 24 * H) / 60e3);
-      for (let d = 0; d <= 10; d++) { const v = porT.get(k - d) ?? porT.get(k + d); if (v != null) return v; } return null; };
+    // taxa de variação: diferença % de cada medida em relação à medida anterior
+    // (se a anterior estiver a mais de 1 h, o par não é comparável e fica de fora)
     const varia = [];
-    for (const [t, v] of todos) {
-      if (t < t24) continue;
-      const v0 = ref24(t);
-      if (v0 != null && v0 >= 0.1) varia.push([t, (v - v0) / v0 * 100, v0, v]);
+    for (let i = 1; i < todos.length; i++) {
+      const [t, v] = todos[i], [ta, va] = todos[i - 1];
+      if (t < t24 || t - ta > H || va < 0.1) continue;
+      varia.push([t, (v - va) / va * 100, va, v, ta]);
     }
-    const hint = document.getElementById("var-hint"), base = "Quanto o nível de cada momento está acima (+) ou abaixo (−) do nível de 24 horas antes, em %";
-    const fmtP = x => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toLocaleString("pt-BR", {maximumFractionDigits:1}) + "%";
+    const hint = document.getElementById("var-hint"), base = "Diferença de cada medida em relação à anterior, em % (laranja: subiu · azul: desceu)";
+    const fmtP = x => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toLocaleString("pt-BR", {minimumFractionDigits:2, maximumFractionDigits:2}) + "%";
     if (varia.length) {
       const u = varia[varia.length - 1];
-      hint.innerHTML = `${base}. <b>Agora: ${fmtP(u[1])}</b> (${fmtM(u[2])} → ${fmtM(u[3])} m)`;
-    } else hint.textContent = `${base}. Precisa de 24 h de histórico para começar.`;
+      hint.innerHTML = `${base}. <b>Última: ${fmtP(u[1])}</b> (${fmtM(u[2])} → ${fmtM(u[3])} m)`;
+    } else hint.textContent = `${base}. Aguardando medidas.`;
     desenharLinha(document.getElementById("cvar"), varia, {
-      t0:t24, t1:ref, ticksX:ticks24, gapMax:H, marcadores:false, escala:"pct", margemEsq:48,
-      rotuloX:t => fHora(t).replace(":00", "h"), aria:"Gráfico de linha da variação percentual do nível em relação a 24 horas antes",
-      tooltip:p => `<b>${fmtP(p[1])}</b><br>${fFull(p[0])}<br>${fmtM(p[2])} → ${fmtM(p[3])} m`,
+      t0:t24, t1:ref, ticksX:ticks24, gapMax:H, marcadores:false, escala:"pct", margemEsq:48, barras:true, intervalo:15 * 60e3,
+      rotuloX:t => fHora(t).replace(":00", "h"), aria:"Gráfico de barras da variação percentual de cada medida em relação à anterior, nas últimas 24 horas",
+      tooltip:p => `<b>${fmtP(p[1])}</b><br>${fHora(p[4])} → ${fHora(p[0])}<br>${fmtM(p[2])} → ${fmtM(p[3])} m`,
     });
 
     // 7 dias (médias de 8 h)
