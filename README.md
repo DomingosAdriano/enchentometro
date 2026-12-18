@@ -38,7 +38,7 @@ Tudo roda de graça no GitHub. Não há servidor para manter.
 | 3.3 Rodapé obrigatório | Incluído (ver ajustes de digitação na seção 3) |
 | 3.4 Título "Enchentometro" | Usado exatamente assim |
 | 3.5 Responsivo | Grade de 2 colunas no computador e 1 no celular; gráficos em SVG que se redesenham |
-| 4.2 Gauge 0–10 m com faixas de cor, valor e mensagem | SVG próprio; mostrador numérico e mensagem abaixo |
+| 4.2 Gauge 0–8 m com faixas de cor, valor e mensagem | SVG próprio; mostrador numérico e mensagem abaixo |
 | 4.3 Linha 24 h | Todas as leituras das últimas 24 h |
 | 4.3b Taxa de variação do nível | Gráfico de barras abaixo do de 24 h, mesmo eixo de tempo: (medida − medida anterior) ÷ medida anterior × 100. Laranja = subiu, azul = desceu. Gráfico separado (não 2º eixo y) |
 | 4.4 Linha 7 dias, média a cada 8 h | Blocos fixos 00–08h, 08–16h, 16–24h (horário de Brasília) |
@@ -62,7 +62,7 @@ Só usa a biblioteca padrão do Python, sem dependências para instalar.
 
 ### Passo 4: Construir a página (`index.html`)
 - Um único arquivo HTML com CSS e JavaScript, sem framework e sem biblioteca de gráficos. Os gráficos são desenhados em SVG pelo próprio script.
-- **Gauge:** semicírculo de 0 a 10 m com as faixas verde (0–3), amarela (3–4), laranja (4–5) e vermelha (>5), e um ponteiro. Abaixo ficam o valor numérico, a mensagem do nível num selo da cor da faixa (com ícone, para não depender só da cor) e o horário da leitura.
+- **Gauge:** semicírculo de 0 a 8 m com as faixas verde (0–3), amarela (3–4), laranja (4–5) e vermelha (>5), e um ponteiro. Abaixo ficam o valor numérico, a mensagem do nível num selo da cor da faixa (com ícone, para não depender só da cor) e o horário da leitura.
 - **24 h:** linha roxa com grade discreta e linhas tracejadas de referência em 3, 4 e 5 m quando entram na escala. A linha é interrompida quando há um buraco de mais de 1 h na coleta, para não "inventar" dados.
 - **7 dias:** médias de 8 h com marcadores. Passando o dedo ou o mouse aparece a média, o intervalo e quantas leituras entraram nela.
 - **Taxa de variação:** cada medida das últimas 24 h comparada com a medida anterior (15 min antes), em %. Pares com mais de 1 h de intervalo (buraco na coleta) ficam de fora. Usa barras porque cada valor é a variação de um intervalo. O sensor tem resolução de 1 cm; com o rio perto de 3 m, isso dá passos de cerca de 0,33%, então a maior parte das barras fica em 0% ou ±0,3%.

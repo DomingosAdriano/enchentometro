@@ -174,7 +174,7 @@
 <script>
 (() => {
   "use strict";
-  const MAX_ESCALA = 10;
+  const MAX_ESCALA = 8;   // fundo de escala do gauge (m); leituras acima disso deixam o ponteiro no máximo
   const NIVEIS = [ // [limite superior, cor, mensagem, cor do texto, ícone]
     [3,        "var(--st-normal)", "Normal",          "#fff",    "✓"],
     [4,        "var(--st-at1)",    "Atenção nível 1", "#141414", "!"],
@@ -207,8 +207,8 @@
     for (const x of [3, 4, 5]) { const [a, b] = pt(x, r - w/2 - 1), [c, d] = pt(x, r + w/2 + 1);
       el("line", {x1:a, y1:b, x2:c, y2:d, stroke:"#fff", "stroke-width":2}, s); }
     for (let x = 0; x <= MAX_ESCALA; x++) {
-      const [a, b] = pt(x, r - w/2 - 4), [c, d] = pt(x, r - w/2 - (x % 5 ? 9 : 14));
-      el("line", {x1:a, y1:b, x2:c, y2:d, stroke:"#5b5b66", "stroke-width":x % 5 ? 1 : 2}, s);
+      const [a, b] = pt(x, r - w/2 - 4), [c, d] = pt(x, r - w/2 - (x % 4 ? 9 : 14));
+      el("line", {x1:a, y1:b, x2:c, y2:d, stroke:"#5b5b66", "stroke-width":x % 4 ? 1 : 2}, s);
       const [tx, ty] = pt(x, r - w/2 - 26);
       const t = el("text", {x:tx, y:ty + 4, "text-anchor":"middle", "font-size":12, fill:"#5b5b66"}, s);
       t.textContent = x;
