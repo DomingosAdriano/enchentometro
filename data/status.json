@@ -1,10 +1,10 @@
 {
   "ok": true,
   "erro": null,
-  "ultima_tentativa": "2026-12-19T07:15:19-03:00",
-  "ultimo_sucesso": "2026-12-19T07:15:19-03:00",
-  "ultima_leitura": "2026-12-19T06:15:00-03:00",
-  "leituras_na_resposta": 28,
-  "leituras_novas": 0,
-  "total_historico": 499
+  "ultima_tentativa": "2026-12-19T07:30:24-03:00",
+  "ultimo_sucesso": "2026-12-19T07:30:24-03:00",
+  "ultima_leitura": "2026-12-19T07:15:00-03:00",
+  "leituras_na_resposta": 31,
+  "leituras_novas": 4,
+  "total_historico": 503
 }
