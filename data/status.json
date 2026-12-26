@@ -1,7 +1,7 @@
 {
-  "ok": true,
-  "erro": null,
-  "ultima_tentativa": "2026-12-26T03:45:20-03:00",
+  "ok": false,
+  "erro": "tabela de nível não encontrada na resposta: 'Erro ao estabelecer uma conexão com o banco de dados Isso significa que as informações de nome de usuário e senha em seu arquivo wp-config.php estão incorretas ou que a conexão com o servidor de banco'",
+  "ultima_tentativa": "2026-12-26T03:55:39-03:00",
   "ultimo_sucesso": "2026-12-26T03:45:20-03:00",
   "ultima_leitura": "2026-12-26T03:15:00-03:00",
   "leituras_na_resposta": 30,
