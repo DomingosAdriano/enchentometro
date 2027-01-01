@@ -1,7 +1,7 @@
 {
-  "ok": true,
-  "erro": null,
-  "ultima_tentativa": "2027-01-01T13:00:22-03:00",
+  "ok": false,
+  "erro": "tabela de nível não encontrada na resposta: 'Erro no login da API.'",
+  "ultima_tentativa": "2027-01-01T13:16:09-03:00",
   "ultimo_sucesso": "2027-01-01T13:00:22-03:00",
   "ultima_leitura": "2027-01-01T12:15:00-03:00",
   "leituras_na_resposta": 29,
